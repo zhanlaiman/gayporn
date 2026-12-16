@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -13,8 +13,44 @@
             <h1 class="question">Сұрақтар жүктелуде...</h1>
         </div>
 
+        <div class="container" v-else-if="!isStarted">
+            <h1 class="question">Выберите количество вопросов (всего: {{ allQuestions.length }})</h1>
+            <div class="btn-container">
+                <div v-for="preset in presets" :key="preset">
+                    <button 
+                        v-if="preset < allQuestions.length"
+                        class="answer-btn" 
+                        @click="startQuiz(preset)">
+                        {{ preset }} вопросов
+                    </button>
+                </div>
+                <div>
+                    <button class="answer-btn" @click="startQuiz(allQuestions.length)">
+                        Все вопросы ({{ allQuestions.length }})
+                    </button>
+                </div>
+            </div>
+
+            <div style="margin-top: 20px; display: flex; gap: 10px; justify-content: center; align-items: center;">
+                <input 
+                    type="number" 
+                    v-model.number="customCount" 
+                    :min="1" 
+                    :max="allQuestions.length"
+                    placeholder="Своё число"
+                    style="padding: 10px; border-radius: 8px; border: 1px solid #555; background: #222; color: #fff; width: 130px; font-size: 16px;"
+                >
+                <button class="answer-btn" style="width: auto; padding: 10px 20px;" @click="startQuiz(customCount)">
+                    Начать
+                </button>
+            </div>
+        </div>
+
         <div class="container" v-else>
             <div v-if="currentQuestionIndex < questions.length">
+                <p style="opacity: 0.7; margin-bottom: 10px;">
+                    Вопрос {{ currentQuestionIndex + 1 }} из {{ questions.length }}
+                </p>
                 <h1 class="question">{{ questions[currentQuestionIndex].question }}</h1>
                 <div class="btn-container">
                     <div v-for="(variant, index) in questions[currentQuestionIndex].variants" :key="index">
@@ -24,12 +60,17 @@
                     </div>
                 </div>
             </div>
+
             <div v-else>
                 <div class="result-container">
                     <h2 class="result-text">Результаты</h2>
                     <div class="result-counter">
                         <p style="color: lime;">Правильных ответов: {{ correctAnswers }}</p>
                         <p style="color: red;">Неправильных ответов: {{ incorrectAnswers }}</p>
+                    </div>
+
+                    <div style="margin: 20px 0;">
+                        <button class="answer-btn" @click="restartQuiz">Выбрать другое количество и пройти заново</button>
                     </div>
                     
                     <h3 class="result-text">Подробные результаты:</h3>

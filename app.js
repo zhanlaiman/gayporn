@@ -1,77 +1,82 @@
-const { createApp, ref, onMounted } = Vue;
+const { createApp } = Vue;
 
 createApp({
-  setup() {
-    const questions = ref([]);
-    const currentQuestionIndex = ref(0);
-    const correctAnswers = ref(0);
-    const incorrectAnswers = ref(0);
-    const results = ref([]);
-    const isLoading = ref(true); // Флаг загрузки данных
+    data() {
+        return {
+            isLoading: true,
+            isStarted: false,
+            allQuestions: [],
+            questions: [],
+            presets: [25, 40, 50, 100],
+            customCount: 25,
+            currentQuestionIndex: 0,
+            correctAnswers: 0,
+            incorrectAnswers: 0,
+            results: []
+        };
+    },
+    async mounted() {
+        try {
+            // Если файл с вопросами называется иначе, замени 'questions.json' на своё имя файла
+            const response = await fetch('questions.json');
+            const data = await response.json();
+            this.allQuestions = data;
+        } catch (error) {
+            console.error('Ошибка загрузки вопросов:', error);
+        } finally {
+            this.isLoading = false;
+        }
+    },
+    methods: {
+        shuffleArray(array) {
+            const copy = [...array];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        },
+        startQuiz(count) {
+            const total = this.allQuestions.length;
+            const validCount = Math.min(Math.max(1, Number(count) || total), total);
 
-    const shuffleArray = (array) => {
-      return array.sort(() => Math.random() - 0.5);
-    };
+            const selected = this.shuffleArray(this.allQuestions).slice(0, validCount);
+            this.questions = selected.map(q => ({
+                question: q.question,
+                variants: this.shuffleArray(q.variants)
+            }));
 
-    const shuffleVariantsInQuestions = (questionsArray) => {
-      return questionsArray.map(question => ({
-        ...question,
-        variants: shuffleArray([...question.variants])
-      }));
-    };
+            this.currentQuestionIndex = 0;
+            this.correctAnswers = 0;
+            this.incorrectAnswers = 0;
+            this.results = [];
+            this.isStarted = true;
+        },
+        checkAnswer(selectedVariant, selectedIndex) {
+            const currentQ = this.questions[this.currentQuestionIndex];
+            const correctVariant = currentQ.variants.find(v => v.isCorrect);
 
-    const loadQuestions = async () => {
-      try {
-        const response = await fetch('questions.json');
-        const data = await response.json();
-        
-        const shuffledQuestions = data.sort(() => Math.random() - 0.5);
-        console.log(data)
-        questions.value = shuffleVariantsInQuestions(shuffledQuestions.slice(0, 30));
-        
-      } catch (error) {
-        console.error("Ошибка при загрузке вопросов:", error);
-      } finally {
-        isLoading.value = false;
-      }
-    };
+            if (selectedVariant.isCorrect) {
+                this.correctAnswers++;
+            } else {
+                this.incorrectAnswers++;
+            }
 
-    onMounted(() => {
-      loadQuestions();
-    });
+            this.results.push({
+                question: currentQ.question,
+                variants: currentQ.variants.map((v, idx) => ({
+                    text: v.text,
+                    isCorrect: v.isCorrect,
+                    selected: idx === selectedIndex
+                })),
+                isCorrect: selectedVariant.isCorrect,
+                correctAnswer: correctVariant ? correctVariant.text : ''
+            });
 
-    const checkAnswer = (variant, index) => {
-      const selectedVariants = questions.value[currentQuestionIndex.value].variants.map((v, idx) => ({
-        ...v,
-        selected: idx === index
-      }));
-      
-      const correctVariant = questions.value[currentQuestionIndex.value].variants.find(v => v.isCorrect);
-      
-      results.value.push({
-        question: questions.value[currentQuestionIndex.value].question,
-        variants: selectedVariants,
-        isCorrect: variant.isCorrect,
-        correctAnswer: correctVariant.text
-      });
-
-      if (variant.isCorrect) {
-        correctAnswers.value++;
-      } else {
-        incorrectAnswers.value++;
-      }
-
-      currentQuestionIndex.value++;
-    };
-
-    return {
-      questions,
-      currentQuestionIndex,
-      correctAnswers,
-      incorrectAnswers,
-      results,
-      checkAnswer,
-      isLoading
-    };
-  }
+            this.currentQuestionIndex++;
+        },
+        restartQuiz() {
+            this.isStarted = false;
+        }
+    }
 }).mount('#app');
