@@ -6,6 +6,32 @@
     <title>Exam</title>
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <link rel="stylesheet" href="style.css">
+    <style>
+        .answer-btn.correct-btn,
+        .answer-btn.correct-btn:hover {
+            background-color: #28a745 !important;
+            color: #ffffff !important;
+            border-color: #28a745 !important;
+        }
+        .answer-btn.incorrect-btn,
+        .answer-btn.incorrect-btn:hover {
+            background-color: #dc3545 !important;
+            color: #ffffff !important;
+            border-color: #dc3545 !important;
+        }
+        .answer-btn:disabled {
+            cursor: default;
+        }
+        .next-btn {
+            margin-top: 20px;
+            background-color: #4a90e2 !important;
+            color: #ffffff !important;
+            font-weight: bold;
+        }
+        .next-btn:hover {
+            background-color: #357abd !important;
+        }
+    </style>
 </head>
 <body>
     <div id="app">
@@ -48,16 +74,29 @@
 
         <div class="container" v-else>
             <div v-if="currentQuestionIndex < questions.length">
-                <p style="opacity: 0.7; margin-bottom: 10px;">
+                <p style="color: #cccccc; font-size: 16px; margin-bottom: 10px;">
                     Вопрос {{ currentQuestionIndex + 1 }} из {{ questions.length }}
                 </p>
                 <h1 class="question">{{ questions[currentQuestionIndex].question }}</h1>
                 <div class="btn-container">
                     <div v-for="(variant, index) in questions[currentQuestionIndex].variants" :key="index">
-                        <button class="answer-btn" @click="checkAnswer(variant, index)">
+                        <button 
+                            class="answer-btn"
+                            :disabled="isAnswered"
+                            :class="{
+                                'correct-btn': isAnswered && variant.isCorrect,
+                                'incorrect-btn': isAnswered && index === selectedVariantIndex && !variant.isCorrect
+                            }"
+                            @click="checkAnswer(variant, index)">
                             {{ variant.text }}
                         </button>
                     </div>
+                </div>
+
+                <div v-if="isAnswered">
+                    <button class="answer-btn next-btn" @click="nextQuestion">
+                        {{ currentQuestionIndex + 1 < questions.length ? 'Следующий вопрос →' : 'Показать результаты' }}
+                    </button>
                 </div>
             </div>
 

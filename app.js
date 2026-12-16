@@ -10,14 +10,19 @@ createApp({
             presets: [25, 40, 50, 100],
             customCount: 25,
             currentQuestionIndex: 0,
+            selectedVariantIndex: null,
             correctAnswers: 0,
             incorrectAnswers: 0,
             results: []
         };
     },
+    computed: {
+        isAnswered() {
+            return this.selectedVariantIndex !== null;
+        }
+    },
     async mounted() {
         try {
-            // Если файл с вопросами называется иначе, замени 'questions.json' на своё имя файла
             const response = await fetch('questions.json');
             const data = await response.json();
             this.allQuestions = data;
@@ -47,12 +52,16 @@ createApp({
             }));
 
             this.currentQuestionIndex = 0;
+            this.selectedVariantIndex = null;
             this.correctAnswers = 0;
             this.incorrectAnswers = 0;
             this.results = [];
             this.isStarted = true;
         },
         checkAnswer(selectedVariant, selectedIndex) {
+            if (this.isAnswered) return;
+
+            this.selectedVariantIndex = selectedIndex;
             const currentQ = this.questions[this.currentQuestionIndex];
             const correctVariant = currentQ.variants.find(v => v.isCorrect);
 
@@ -72,10 +81,13 @@ createApp({
                 isCorrect: selectedVariant.isCorrect,
                 correctAnswer: correctVariant ? correctVariant.text : ''
             });
-
+        },
+        nextQuestion() {
+            this.selectedVariantIndex = null;
             this.currentQuestionIndex++;
         },
         restartQuiz() {
+            this.selectedVariantIndex = null;
             this.isStarted = false;
         }
     }
