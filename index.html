@@ -31,6 +31,87 @@
         .next-btn:hover {
             background-color: #357abd !important;
         }
+        .status-panel {
+            position: fixed;
+            top: 16px;
+            left: 16px;
+            z-index: 100;
+            background: rgba(24, 24, 24, 0.92);
+            border: 1px solid #444;
+            border-radius: 10px;
+            padding: 10px 14px;
+            color: #fff;
+            max-width: min(460px, calc(100vw - 32px));
+            box-sizing: border-box;
+        }
+        .status-counts {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        .round-pill {
+            background: #3a3a3a;
+            padding: 2px 8px;
+            border-radius: 6px;
+            color: #f0f0f0;
+        }
+        .stat-correct {
+            color: #4ade80;
+        }
+        .stat-incorrect {
+            color: #f87171;
+        }
+        .round-prev {
+            width: 100%;
+            font-size: 12px;
+            font-weight: normal;
+            color: #bbbbbb;
+        }
+        .status-history {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-top: 8px;
+            max-height: 76px;
+            overflow-y: auto;
+        }
+        .history-chip {
+            min-width: 24px;
+            height: 22px;
+            padding: 0 5px;
+            border-radius: 5px;
+            font-size: 12px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            cursor: default;
+        }
+        .chip-correct {
+            background-color: #28a745;
+        }
+        .chip-incorrect {
+            background-color: #dc3545;
+        }
+        .round-info-note {
+            color: #d0d0d0;
+            margin: 6px 0 14px;
+            font-size: 15px;
+        }
+        .section-divider {
+            margin: 28px 0 12px;
+        }
+        @media (max-width: 768px) {
+            .status-panel {
+                position: static;
+                max-width: 100%;
+                margin: 0 0 16px;
+            }
+        }
     </style>
 </head>
 <body>
@@ -43,9 +124,9 @@
             <h1 class="question">Выберите количество вопросов (всего: {{ allQuestions.length }})</h1>
             <div class="btn-container">
                 <div v-for="preset in presets" :key="preset">
-                    <button 
+                    <button
                         v-if="preset < allQuestions.length"
-                        class="answer-btn" 
+                        class="answer-btn"
                         @click="startQuiz(preset)">
                         {{ preset }} вопросов
                     </button>
@@ -58,10 +139,10 @@
             </div>
 
             <div style="margin-top: 20px; display: flex; gap: 10px; justify-content: center; align-items: center;">
-                <input 
-                    type="number" 
-                    v-model.number="customCount" 
-                    :min="1" 
+                <input
+                    type="number"
+                    v-model.number="customCount"
+                    :min="1"
                     :max="allQuestions.length"
                     placeholder="Своё число"
                     style="padding: 10px; border-radius: 8px; border: 1px solid #555; background: #222; color: #fff; width: 130px; font-size: 16px;"
@@ -73,14 +154,39 @@
         </div>
 
         <div class="container" v-else>
-            <div v-if="currentQuestionIndex < questions.length">
-                <p style="color: #cccccc; font-size: 16px; margin-bottom: 10px;">
+            <div v-if="!isFinished">
+                <div class="status-panel">
+                    <div class="status-counts">
+                        <span class="round-pill">
+                            Круг {{ round }}<template v-if="round > 1"> (ошибки)</template>
+                        </span>
+                        <span class="stat-correct">Правильно: {{ correctAnswers }}</span>
+                        <span class="stat-incorrect">Неправильно: {{ incorrectAnswers }}</span>
+                        <span class="round-prev" v-if="round > 1">
+                            1-й круг: {{ firstRoundCorrect }} правильных, {{ firstRoundIncorrect }} ошибок
+                        </span>
+                    </div>
+                    <div class="status-history" v-if="currentRoundResults.length > 0">
+                        <span
+                            v-for="(item, idx) in currentRoundResults"
+                            :key="idx"
+                            class="history-chip"
+                            :class="item.isCorrect ? 'chip-correct' : 'chip-incorrect'"
+                            :title="item.question"
+                        >
+                            {{ item.questionOrder }}
+                        </span>
+                    </div>
+                </div>
+
+                <p style="color: #cccccc; font-size: 16px; margin-bottom: 10px; text-align: center;">
+                    <template v-if="round > 1">Круг {{ round }} (работа над ошибками) · </template>
                     Вопрос {{ currentQuestionIndex + 1 }} из {{ questions.length }}
                 </p>
                 <h1 class="question">{{ questions[currentQuestionIndex].question }}</h1>
                 <div class="btn-container">
                     <div v-for="(variant, index) in questions[currentQuestionIndex].variants" :key="index">
-                        <button 
+                        <button
                             class="answer-btn"
                             :disabled="isAnswered"
                             :class="{
@@ -95,34 +201,68 @@
 
                 <div v-if="isAnswered">
                     <button class="answer-btn next-btn" @click="nextQuestion">
-                        {{ currentQuestionIndex + 1 < questions.length ? 'Следующий вопрос →' : 'Показать результаты' }}
+                        {{ nextButtonLabel }}
                     </button>
                 </div>
             </div>
 
             <div v-else>
                 <div class="result-container">
-                    <h2 class="result-text">Результаты</h2>
+                    <h2 class="result-text">Результаты первого круга</h2>
                     <div class="result-counter">
-                        <p style="color: lime;">Правильных ответов: {{ correctAnswers }}</p>
-                        <p style="color: red;">Неправильных ответов: {{ incorrectAnswers }}</p>
+                        <p style="color: lime;">Правильных ответов: {{ firstRoundCorrect }} из {{ firstRoundResults.length }}</p>
+                        <p style="color: red;">Неправильных ответов: {{ firstRoundIncorrect }}</p>
                     </div>
+                    <p class="round-info-note" v-if="round > 1">
+                        Все вопросы пройдены правильно! Всего кругов пройдено: {{ round }}.
+                    </p>
+                    <p class="round-info-note" v-else>
+                        Ошибок в первом круге нет — отличный результат!
+                    </p>
 
                     <div style="margin: 20px 0;">
                         <button class="answer-btn" @click="restartQuiz">Выбрать другое количество и пройти заново</button>
                     </div>
-                    
-                    <h3 class="result-text">Подробные результаты:</h3>
-                    <div class="question-container" v-for="(result, index) in results" :key="index">
-                        <div class="question-top">
-                            <p><strong>Вопрос №{{index + 1}}:</strong> {{ result.question }}</p>
+
+                    <template v-if="firstRoundMistakes.length > 0">
+                        <h3 class="result-text section-divider">Ошибки первого круга ({{ firstRoundMistakes.length }}):</h3>
+                        <div class="question-container" v-for="(result, index) in firstRoundMistakes" :key="'mistake-' + index">
+                            <div class="question-top">
+                                <p><strong>Вопрос №{{ result.questionOrder }}:</strong> {{ result.question }}</p>
+                            </div>
+                            <div
+                                class="answer-top"
+                                v-for="(variant, idx) in result.variants"
+                                :key="idx"
+                                :class="{
+                                    'correct': variant.isCorrect && variant.selected,
+                                    'incorrect': !variant.isCorrect && variant.selected
+                                }">
+                                <p>{{ variant.text }}</p>
+                            </div>
+                            <div class="answer-top correct">
+                                <p>Правильный ответ: <b>{{ result.correctAnswer }}</b></p>
+                            </div>
                         </div>
-                        <div class="answer-top" v-for="(variant, idx) in result.variants" :key="idx" 
-                             :class="{'correct': variant.isCorrect && variant.selected, 'incorrect': !variant.isCorrect && variant.selected}">
+                    </template>
+
+                    <h3 class="result-text section-divider">Все результаты первого круга:</h3>
+                    <div class="question-container" v-for="(result, index) in firstRoundResults" :key="'all-' + index">
+                        <div class="question-top">
+                            <p><strong>Вопрос №{{ result.questionOrder }}:</strong> {{ result.question }}</p>
+                        </div>
+                        <div
+                            class="answer-top"
+                            v-for="(variant, idx) in result.variants"
+                            :key="idx"
+                            :class="{
+                                'correct': variant.isCorrect && variant.selected,
+                                'incorrect': !variant.isCorrect && variant.selected
+                            }">
                             <p>{{ variant.text }}</p>
                         </div>
-                        <div class="answer-top correct">
-                            <p v-if="!result.isCorrect">Правильный ответ: <b>{{ result.correctAnswer }}</b></p>
+                        <div class="answer-top correct" v-if="!result.isCorrect">
+                            <p>Правильный ответ: <b>{{ result.correctAnswer }}</b></p>
                         </div>
                     </div>
                 </div>
